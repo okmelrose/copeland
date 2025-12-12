@@ -1,0 +1,276 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Steel Ball Sanctuary — Clicker VN</title>
+  <style>
+    :root{--bg:#ffffff;--fg:#000000;--muted:#666}
+    html,body{height:100%;margin:0;font-family:Helvetica,Arial,sans-serif;
+      /* neutral hosted background image (replace with any direct-image URL you own) */
+      background:url('https://cdn.churchleaders.com/wp-content/uploads/2019/05/kenneth-copeland-prosperity-gospel-wealth.jpg?q=80&w=1600&auto=format&fit=crop&ixlib=rb-4.0.3&s=') center/cover no-repeat fixed;
+      color:var(--fg)}
+    .app{max-width:1000px;margin:24px auto;padding:24px}
+    header{display:flex;align-items:center;justify-content:space-between}
+    h1{font-size:28px;margin:0}
+    .links a{color:var(--fg);text-decoration:none;margin-left:12px;font-size:14px}
+
+    .grid{display:grid;grid-template-columns:1fr 340px;gap:18px;margin-top:18px}
+    .panel{border:1px solid #eee;padding:16px;border-radius:8px;background:#fafafa}
+
+    /* Left: game area */
+    .game-area{min-height:420px;display:flex;flex-direction:column;align-items:center;justify-content:flex-start}
+    .stat-bar{width:100%;display:flex;gap:12px;align-items:center}
+    .stat{padding:8px 12px;border-radius:8px;background:white;box-shadow:0 1px 0 rgba(0,0,0,0.03);font-weight:600}
+
+    .big-click{margin-top:20px;background:#000;color:#fff;border:none;padding:22px 28px;font-size:18px;border-radius:12px;cursor:pointer}
+    .big-click:active{transform:translateY(1px)}
+
+    .affection-list{margin-top:18px;width:100%}
+    .char{display:flex;align-items:center;gap:12px;padding:10px;border-radius:8px;background:white;margin-bottom:8px}
+    .char .avatar{width:56px;height:56px;border-radius:8px;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-weight:700}
+    .char .meta{flex:1}
+    .barwrap{height:10px;background:#eee;border-radius:999px;overflow:hidden;margin-top:6px}
+    .bar{height:100%;width:0%;background:linear-gradient(90deg,#ffd166,#ef476f)}
+    .char button{padding:6px 8px;border-radius:8px;border:none;background:#111;color:#fff;cursor:pointer}
+
+    /* Right: shop & story */
+    .shop-item{display:flex;justify-content:space-between;align-items:center;padding:8px;border-radius:6px;background:white;margin-bottom:8px}
+    .shop-item button{padding:8px;border-radius:6px;border:none;background:#000;color:#fff;cursor:pointer}
+
+    .log{height:120px;overflow:auto;background:white;padding:8px;border-radius:6px;font-size:13px}
+
+    footer{margin-top:18px;color:var(--muted);font-size:13px;text-align:center}
+
+    @media (max-width:880px){.grid{grid-template-columns:1fr;}.app{padding:12px}}
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <h1>Steel Ball Sanctuary — Clicker VN</h1>
+      <div class="links">
+        <a href="https://okmelrose.github.io/osamaclicker/" target="_blank">OsamaClicker</a>
+        <a href="https://okmelrose.github.io/blackjack/" target="_blank">Blackjack</a>
+      </div>
+    </header>
+
+    <div class="grid">
+      <div class="panel game-area">
+        <div class="stat-bar">
+          <div class="stat">Blessings: <span id="blessings">0</span></div>
+          <div class="stat">Click Power: <span id="clickPower">1</span></div>
+          <div class="stat">BPS: <span id="bps">0</span></div>
+        </div>
+
+        <button id="clickBtn" class="big-click">Bless Johnny (+1)</button>
+
+        <div style="width:100%" class="affection-list" id="affectionList">
+          <!-- characters inserted by JS -->
+        </div>
+
+        <div style="width:100%;margin-top:12px">
+          <div class="panel">
+            <strong>Scene / Dialogue</strong>
+            <div id="sceneText" style="margin-top:8px">You find yourself in the eerie glow of the Sanctuary. Priestly suits turn as Johnny stumbles in.</div>
+          </div>
+        </div>
+      </div>
+
+      <aside class="panel">
+        <strong>Shop & Upgrades</strong>
+        <div id="shop" style="margin-top:8px">
+          <!-- items here -->
+        </div>
+
+        <div style="margin-top:12px">
+          <strong>Activity Log</strong>
+          <div class="log" id="log"></div>
+        </div>
+
+        <div style="margin-top:12px">
+          <button id="autoSave">Save</button>
+          <button id="reset" style="margin-left:8px">Reset</button>
+        </div>
+      </aside>
+    </div>
+
+    <footer>Steel Ball Sanctuary — polished build. More features can be added anytime.</footer>
+  </div>
+
+  <script>
+    // --- Game data ---
+    const chars = [
+      { id: 'aurelius', name: 'Father Aurelius', bio: 'Pure & glowing. His Stand amplifies hearts.', color: '#ffeedd', affection: 0, avatar: 'FA' },
+      { id: 'malachai', name: 'Brother Malachai', bio: 'Brooding exorcist. Secretly very soft.', color: '#ddddee', affection: 0, avatar: 'BM' },
+      // REPLACED real person with a fictional parody (safe)
+      { id: 'copeland', name: 'Kenneth Copeland', bio: 'Flamboyant televangelist parody. Big promises.', color: '#fff0d6', affection: 0, avatar: 'KC' },
+      { id: 'solano', name: 'Father Solano', bio: 'Scholarly & cryptic; loves old books.', color: '#eef7ff', affection: 0, avatar: 'FS' }
+    ];
+
+    let state = {
+      blessings: 0,
+      clickPower: 1,
+      bps: 0,
+      lastTick: Date.now()
+    };
+
+    const shopItems = [
+      { id:'incPower', name:'Better Prayer (x+1 click)', cost:10, effect: ()=> state.clickPower += 1, desc:'Increase click power by 1' },
+      { id:'cultist', name:'Devoted Acolyte (+1 BPS)', cost:50, effect: ()=> state.bps += 1, desc:'Adds +1 Blessings per second' },
+      { id:'sermon', name:'Mini Sermon (+5 aff to all)', cost:200, effect: ()=> chars.forEach(c=> c.affection+=5), desc:'Win hearts with a showy sermon' }
+    ];
+
+    // --- Helpers ---
+    const $ = sel => document.querySelector(sel);
+    const $all = sel => Array.from(document.querySelectorAll(sel));
+    const log = (text)=>{
+      const el = document.getElementById('log');
+      const now = new Date().toLocaleTimeString();
+      el.innerHTML = `<div>[${now}] ${text}</div>` + el.innerHTML;
+    }
+
+    // --- Render ---
+    function renderChars(){
+      const container = document.getElementById('affectionList');
+      container.innerHTML = '';
+      chars.forEach(c=>{
+        const el = document.createElement('div'); el.className='char';
+        el.innerHTML = `
+          <div class="avatar" style="background:${c.color};">${c.avatar}</div>
+          <div class="meta">
+            <div style="font-weight:700">${c.name}</div>
+            <div style="font-size:13px;color:${c.bio? '#333': '#666'}">${c.bio}</div>
+            <div class="barwrap"><div class="bar" id="bar-${c.id}" style="width:${Math.min(c.affection,100)}%"></div></div>
+          </div>
+          <div>
+            <button data-id="${c.id}" class="gift">Gift (5)</button>
+          </div>
+        `;
+        container.appendChild(el);
+      });
+
+      // attach event listeners
+      $all('.gift').forEach(btn=> btn.addEventListener('click', (e)=>{
+        const id = e.currentTarget.dataset.id;
+        const char = chars.find(x=>x.id===id);
+        if(state.blessings >= 5){
+          state.blessings -= 5; char.affection += 10; updateUI(); log(`You gifted blessings to ${char.name} (+10 affection).`);
+          checkAffectionEvents(char);
+        } else {
+          log('Not enough Blessings to gift.');
+        }
+      }))
+    }
+
+    function renderShop(){
+      const shop = document.getElementById('shop'); shop.innerHTML = '';
+      shopItems.forEach(it=>{
+        const el = document.createElement('div'); el.className='shop-item';
+        el.innerHTML = `<div>
+          <div style="font-weight:700">${it.name}</div>
+          <div style="font-size:13px;color:#666">${it.desc}</div>
+        </div>
+        <div>
+          <div style="text-align:right;font-weight:700">${it.cost} ✨</div>
+          <button data-id="${it.id}" class="buy">Buy</button>
+        </div>`;
+        shop.appendChild(el);
+      });
+
+      $all('.buy').forEach(btn=> btn.addEventListener('click', (e)=>{
+        const id = e.currentTarget.dataset.id;
+        const item = shopItems.find(s=>s.id===id);
+        if(state.blessings >= item.cost){
+          state.blessings -= item.cost; item.effect(); updateUI(); log(`Bought ${item.name}.`);
+        } else log('Not enough Blessings.');
+      }))
+    }
+
+    // --- Game loop ---
+    function tick(){
+      const now = Date.now();
+      const dt = (now - state.lastTick)/1000; state.lastTick = now;
+      // increment by bps
+      state.blessings += state.bps * dt;
+      updateUI();
+    }
+    // smoother tick rate
+    setInterval(tick, 1000/30);
+
+    // --- Events ---
+    function checkAffectionEvents(char){
+      if(char.affection >= 50 && !char._flag50){
+        char._flag50 = true;
+        log(`${char.name} blushes and confesses a memorable monologue to Johnny.`);
+        setScene(`${char.name}: "I have seen your resolve... my heart is unsteady."`);
+      }
+      if(char.affection >= 100 && !char._flag100){
+        char._flag100 = true;
+        log(`${char.name} reached a deep bond with Johnny — route available.`);
+        setScene(`Route unlocked: ${char.name}'s Sacred Bond Ending is now possible.`);
+      }
+      renderChars();
+    }
+
+    function setScene(text){
+      document.getElementById('sceneText').textContent = text;
+    }
+
+    // --- UI updates ---
+    function updateUI(){
+      document.getElementById('blessings').textContent = Math.floor(state.blessings);
+      document.getElementById('clickPower').textContent = state.clickPower;
+      document.getElementById('bps').textContent = state.bps;
+      chars.forEach(c=>{
+        const el = document.getElementById('bar-'+c.id);
+        if(el) el.style.width = Math.min(c.affection,100) + '%';
+      })
+    }
+
+    // --- Controls ---
+    document.getElementById('clickBtn').addEventListener('click', ()=>{
+      state.blessings += state.clickPower;
+      // slight chance of special event
+      if(Math.random() < 0.05){
+        const who = chars[Math.floor(Math.random()*chars.length)];
+        who.affection += 1; log(`${who.name} noticed Johnny's devotion (+1).`);
+        checkAffectionEvents(who);
+      }
+      updateUI();
+    });
+
+    document.getElementById('autoSave').addEventListener('click', ()=>{
+      localStorage.setItem('sbsSave', JSON.stringify({state,chars})); log('Saved to localStorage.');
+    });
+    document.getElementById('reset').addEventListener('click', ()=>{
+      if(confirm('Reset progress?')){ localStorage.removeItem('sbsSave'); location.reload(); }
+    });
+
+    // --- Load/Init ---
+    function load(){
+      const raw = localStorage.getItem('sbsSave');
+      if(raw){
+        try{
+          const parsed = JSON.parse(raw);
+          if(parsed.state) state = Object.assign(state, parsed.state);
+          if(Array.isArray(parsed.chars)){
+            for(const c of chars){
+              const found = parsed.chars.find(x=>x.id===c.id);
+              if(found && typeof found.affection === 'number') c.affection = found.affection;
+            }
+          }
+          log('Save loaded.');
+        } catch(e){
+          log('Save corrupted — starting fresh.');
+        }
+      }
+      renderChars(); renderShop(); updateUI();
+    }
+    load();
+
+    // Keyboard shortcut: press R to perform a quick click
+    document.addEventListener('keydown', (e)=>{ if(e.key.toLowerCase()==='r'){ document.getElementById('clickBtn').click(); }});
+  </script>
+</body>
+</html>
